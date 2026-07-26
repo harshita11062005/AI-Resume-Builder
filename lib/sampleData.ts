@@ -18,6 +18,7 @@ export const emptyResumeData: ResumeData = {
   workExperience: [],
   projects: [],
   skills: [],
+  customSections: [],
   template: "jake",
 }
 
@@ -119,6 +120,24 @@ export const sampleResumeData: ResumeData = {
       id: "skills-3",
       category: "Tools/Databases",
       skills: "Git, Docker, Kubernetes, AWS, PostgreSQL, MongoDB, Redis",
+    },
+  ],
+  customSections: [
+    {
+      id: "custom-1",
+      title: "Positions of Responsibility",
+      entries: [
+        {
+          id: "custom-1-e1",
+          heading: "Placement Coordination Committee",
+          subheading: "Core Team Member",
+          date: "2024 -- Present",
+          bullets: [
+            "Coordinated campus recruitment drives and placement activities for 300+ students.",
+            "Managed scheduling, communication, and logistics for visiting companies.",
+          ],
+        },
+      ],
     },
   ],
   template: "jake",

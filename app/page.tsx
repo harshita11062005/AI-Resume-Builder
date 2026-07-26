@@ -10,6 +10,7 @@ import {
   FolderGit2,
   Wrench,
   Layout,
+  ListPlus,
   Plus,
   Trash2,
   ArrowRight,
@@ -34,7 +35,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Field, TextAreaField } from "@/components/ui/field"
 import { LatexEditor } from "@/components/latex-editor"
-import { generateLatex, type ResumeData, type WorkExperience, type Education, type Project, type SkillGroup } from "@/lib/templates"
+import { generateLatex, type ResumeData, type WorkExperience, type Education, type Project, type SkillGroup, type CustomSection } from "@/lib/templates"
 import { sampleResumeData, emptyResumeData } from "@/lib/sampleData"
 
 export default function Page() {
@@ -42,7 +43,7 @@ export default function Page() {
   const [mounted, setMounted] = React.useState(false)
 
   // Resume state — starts empty so fields show only their placeholder hints.
-  const [resumeData, setResumeData] = React.useState<ResumeData>(emptyResumeData)
+  const [resumeData, setResumeData] = React.useState<ResumeData>(sampleResumeData)
   const [activeStep, setActiveStep] = React.useState<number>(0)
   const [viewMode, setViewMode] = React.useState<"form" | "editor">("form")
 
@@ -51,6 +52,7 @@ export default function Page() {
   const [pdfUrl, setPdfUrl] = React.useState<string | null>(null)
   const [isCompiling, setIsCompiling] = React.useState<boolean>(false)
   const [compileError, setCompileError] = React.useState<string | null>(null)
+  const [isServiceError, setIsServiceError] = React.useState<boolean>(false)
   const [copied, setCopied] = React.useState<boolean>(false)
 
   React.useEffect(() => {
@@ -73,6 +75,7 @@ export default function Page() {
     { label: "Education", icon: GraduationCap },
     { label: "Projects", icon: FolderGit2 },
     { label: "Skills", icon: Wrench },
+    { label: "Additional", icon: ListPlus },
     { label: "Template & Theme", icon: Layout },
   ]
 
@@ -90,6 +93,8 @@ export default function Page() {
       case 4:
         return resumeData.skills.length > 0
       case 5:
+        return resumeData.customSections.length > 0
+      case 6:
         return true
       default:
         return false
@@ -105,7 +110,8 @@ export default function Page() {
     2: "List your most recent degree first. Add expected graduation if you're still studying.",
     3: "Projects are a great way for students to stand out — class projects count too.",
     4: "Group skills by category, e.g. Languages, Frameworks, Tools.",
-    5: "Pick a template. You can switch anytime and re-generate instantly.",
+    5: "Optional: add your own sections like Positions of Responsibility, Certifications, or Awards.",
+    6: "Pick a template. You can switch anytime and re-generate instantly.",
   }
 
   // Handler for form field updates
@@ -340,6 +346,117 @@ export default function Page() {
     }))
   }
 
+  // Custom Section Handlers — user-defined sections (Positions of Responsibility,
+  // Certifications, Awards, etc.). Each section holds a title and a list of
+  // entries; each entry has an optional heading/subheading/date plus bullets.
+  const newCustomEntry = () => ({
+    id: `cse-${Date.now()}-${Math.round(performance.now())}`,
+    heading: "",
+    subheading: "",
+    date: "",
+    bullets: [""],
+  })
+
+  const addCustomSection = () => {
+    const newSec: CustomSection = {
+      id: `cs-${Date.now()}`,
+      title: "",
+      entries: [newCustomEntry()],
+    }
+    setResumeData((prev) => ({ ...prev, customSections: [...prev.customSections, newSec] }))
+  }
+
+  const removeCustomSection = (secId: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.filter((s) => s.id !== secId),
+    }))
+  }
+
+  const updateCustomSectionTitle = (secId: string, title: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) => (s.id === secId ? { ...s, title } : s)),
+    }))
+  }
+
+  const addCustomEntry = (secId: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId ? { ...s, entries: [...s.entries, newCustomEntry()] } : s
+      ),
+    }))
+  }
+
+  const removeCustomEntry = (secId: string, entryId: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId ? { ...s, entries: s.entries.filter((e) => e.id !== entryId) } : s
+      ),
+    }))
+  }
+
+  const updateCustomEntry = (
+    secId: string,
+    entryId: string,
+    field: "heading" | "subheading" | "date",
+    value: string
+  ) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId
+          ? { ...s, entries: s.entries.map((e) => (e.id === entryId ? { ...e, [field]: value } : e)) }
+          : s
+      ),
+    }))
+  }
+
+  const addCustomBullet = (secId: string, entryId: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId
+          ? { ...s, entries: s.entries.map((e) => (e.id === entryId ? { ...e, bullets: [...e.bullets, ""] } : e)) }
+          : s
+      ),
+    }))
+  }
+
+  const updateCustomBullet = (secId: string, entryId: string, index: number, value: string) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId
+          ? {
+              ...s,
+              entries: s.entries.map((e) =>
+                e.id === entryId ? { ...e, bullets: e.bullets.map((b, i) => (i === index ? value : b)) } : e
+              ),
+            }
+          : s
+      ),
+    }))
+  }
+
+  const removeCustomBullet = (secId: string, entryId: string, index: number) => {
+    setResumeData((prev) => ({
+      ...prev,
+      customSections: prev.customSections.map((s) =>
+        s.id === secId
+          ? {
+              ...s,
+              entries: s.entries.map((e) =>
+                e.id === entryId ? { ...e, bullets: e.bullets.filter((_, i) => i !== index) } : e
+              ),
+            }
+          : s
+      ),
+    }))
+  }
+
   // Load / clear helpers for the starter example
   const handleLoadExample = () => {
     setResumeData(sampleResumeData)
@@ -353,12 +470,14 @@ export default function Page() {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl)
     setPdfUrl(null)
     setCompileError(null)
+    setIsServiceError(false)
   }
 
   // Compile LaTeX API client handler
   const handleCompile = async (codeToCompile: string) => {
     setIsCompiling(true)
     setCompileError(null)
+    setIsServiceError(false)
 
     try {
       const response = await fetch("/api/compile", {
@@ -378,11 +497,19 @@ export default function Page() {
         setPdfUrl(blobUrl)
       } else {
         const errorData = await response.json()
+        setIsServiceError(Boolean(errorData.isServiceError))
         setCompileError(errorData.log || errorData.error || "LaTeX compilation failed.")
       }
     } catch (err: unknown) {
       console.error(err)
-      setCompileError(err instanceof Error ? err.message : "An unexpected error occurred.")
+      // A thrown fetch means we never reached (or lost) the server — treat as a
+      // service/connectivity problem, not a LaTeX error.
+      setIsServiceError(true)
+      setCompileError(
+        err instanceof Error
+          ? `Could not reach the PDF service: ${err.message}. Please check your connection and try again.`
+          : "An unexpected error occurred while contacting the PDF service."
+      )
     } finally {
       setIsCompiling(false)
     }
@@ -1257,8 +1384,165 @@ export default function Page() {
                   </div>
                 )}
 
-                {/* STEP 5: TEMPLATE & THEME */}
+                {/* STEP 5: ADDITIONAL / CUSTOM SECTIONS */}
                 {activeStep === 5 && (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Additional Sections</h2>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                          Add your own sections — Positions of Responsibility, Certifications, Awards, Volunteering, and more.
+                        </p>
+                      </div>
+                      <Button onClick={addCustomSection} variant="outline" size="sm" className="rounded-xl gap-1.5">
+                        <Plus className="h-4 w-4" /> Add Custom Section
+                      </Button>
+                    </div>
+
+                    {resumeData.customSections.length === 0 ? (
+                      <EmptyState
+                        icon={ListPlus}
+                        title="No custom sections yet"
+                        message="Create sections like 'Positions of Responsibility', 'Certifications', or 'Awards'. Click Add Custom Section to begin."
+                        actionLabel="Add Custom Section"
+                        onAction={addCustomSection}
+                      />
+                    ) : (
+                      <div className="space-y-5">
+                        {resumeData.customSections.map((section) => (
+                          <div
+                            key={section.id}
+                            className="rounded-2xl border border-slate-200/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/40 space-y-4"
+                          >
+                            {/* Section title + delete */}
+                            <div className="flex items-end gap-3">
+                              <div className="flex-1">
+                                <Field
+                                  label="Section Title"
+                                  labelVariant="subtle"
+                                  type="text"
+                                  value={section.title}
+                                  onChange={(v) => updateCustomSectionTitle(section.id, v)}
+                                  placeholder="Positions of Responsibility"
+                                />
+                              </div>
+                              <Button
+                                variant="destructive"
+                                size="icon-sm"
+                                onClick={() => removeCustomSection(section.id)}
+                                className="rounded-xl"
+                                title="Delete Section"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+
+                            {/* Entries */}
+                            <div className="space-y-4">
+                              {section.entries.map((entry) => (
+                                <div
+                                  key={entry.id}
+                                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900/30"
+                                >
+                                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                    <Field
+                                      label="Heading (optional)"
+                                      labelVariant="subtle"
+                                      type="text"
+                                      value={entry.heading}
+                                      onChange={(v) => updateCustomEntry(section.id, entry.id, "heading", v)}
+                                      placeholder="Organization / Title"
+                                    />
+                                    <Field
+                                      label="Subheading (optional)"
+                                      labelVariant="subtle"
+                                      type="text"
+                                      value={entry.subheading}
+                                      onChange={(v) => updateCustomEntry(section.id, entry.id, "subheading", v)}
+                                      placeholder="Role / Detail"
+                                    />
+                                    <Field
+                                      label="Date (optional)"
+                                      labelVariant="subtle"
+                                      type="text"
+                                      value={entry.date}
+                                      onChange={(v) => updateCustomEntry(section.id, entry.id, "date", v)}
+                                      placeholder="2024 -- Present"
+                                    />
+                                  </div>
+
+                                  {/* Bullets */}
+                                  <div className="space-y-2.5 pt-1">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        Bullet Points
+                                      </label>
+                                      <Button
+                                        variant="ghost"
+                                        size="xs"
+                                        onClick={() => addCustomBullet(section.id, entry.id)}
+                                        className="h-7 text-xs gap-1"
+                                      >
+                                        <Plus className="h-3 w-3" /> Add Bullet
+                                      </Button>
+                                    </div>
+                                    <div className="space-y-2">
+                                      {entry.bullets.map((bullet, bIdx) => (
+                                        <div key={bIdx} className="flex gap-2 items-center">
+                                          <span className="text-xs text-slate-400 select-none">•</span>
+                                          <input
+                                            type="text"
+                                            value={bullet}
+                                            onChange={(e) => updateCustomBullet(section.id, entry.id, bIdx, e.target.value)}
+                                            placeholder="Describe a responsibility or achievement..."
+                                            className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950 dark:placeholder:text-slate-600"
+                                          />
+                                          <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            onClick={() => removeCustomBullet(section.id, entry.id, bIdx)}
+                                            className="text-slate-400 hover:text-destructive"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </Button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {section.entries.length > 1 && (
+                                    <div className="flex justify-end">
+                                      <Button
+                                        variant="ghost"
+                                        size="xs"
+                                        onClick={() => removeCustomEntry(section.id, entry.id)}
+                                        className="h-7 gap-1 text-xs text-slate-400 hover:text-destructive"
+                                      >
+                                        <X className="h-3.5 w-3.5" /> Remove Entry
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+
+                              <Button
+                                onClick={() => addCustomEntry(section.id)}
+                                variant="outline"
+                                size="sm"
+                                className="rounded-xl gap-1.5"
+                              >
+                                <Plus className="h-4 w-4" /> Add Entry
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* STEP 6: TEMPLATE & THEME */}
+                {activeStep === 6 && (
                   <div className="space-y-6">
                     <div>
                       <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Choose LaTeX Template</h2>
@@ -1309,7 +1593,7 @@ export default function Page() {
                           Classic Serif
                         </h3>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Traditional, academic, or manager style. Premium Charter serif font with clean centered header.
+                          Traditional, academic, or manager style. Premium Charter serif font with soft gray section rules.
                         </p>
                         {resumeData.template === "classic" && (
                           <span className="absolute top-4 right-4 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-indigo-600 text-white dark:bg-indigo-400 dark:text-slate-900">
@@ -1510,17 +1794,30 @@ export default function Page() {
                     <div className="flex items-center justify-between bg-red-950/40 border-b border-red-900/50 px-4 py-2 text-red-400">
                       <div className="flex items-center gap-2 text-xs font-bold">
                         <AlertTriangle className="h-4 w-4" />
-                        LaTeX Compilation Failed
+                        {isServiceError ? "PDF Service Unavailable" : "LaTeX Compilation Failed"}
                       </div>
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => setCompileError(null)}
+                        onClick={() => {
+                          setCompileError(null)
+                          setIsServiceError(false)
+                        }}
                         className="text-red-400 hover:bg-red-900/30"
                       >
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
+                    {isServiceError ? (
+                      <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-3 bg-slate-950/60">
+                        <AlertTriangle className="h-10 w-10 text-amber-400/80" />
+                        <p className="text-sm text-slate-200 max-w-md leading-6">{compileError}</p>
+                        <p className="text-xs text-slate-500">
+                          Your resume content is fine — the free online LaTeX service is just busy or
+                          unreachable right now.
+                        </p>
+                      </div>
+                    ) : (
                     <div className="flex-1 p-4 font-mono text-[12px] leading-5 overflow-auto bg-slate-950/60 text-slate-300">
                       {compileError.split("\n").map((line, idx) => {
                         const isWarning = line.includes("Warning") || line.includes("Underfull") || line.includes("Overfull")
@@ -1541,6 +1838,7 @@ export default function Page() {
                         )
                       })}
                     </div>
+                    )}
                     <div className="border-t border-slate-800 bg-slate-900 p-3 flex justify-end gap-2">
                       <Button
                         onClick={() => handleCompile(latexCode)}
