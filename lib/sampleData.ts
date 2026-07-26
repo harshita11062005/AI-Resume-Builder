@@ -1,5 +1,26 @@
 import { ResumeData } from "./templates"
 
+// Blank starting point: fields render only their placeholder hints, and list
+// sections start empty so users add items via the "Add" buttons.
+export const emptyResumeData: ResumeData = {
+  personalDetails: {
+    fullName: "",
+    jobTitle: "",
+    email: "",
+    phone: "",
+    location: "",
+    website: "",
+    github: "",
+    linkedin: "",
+    summary: "",
+  },
+  education: [],
+  workExperience: [],
+  projects: [],
+  skills: [],
+  template: "jake",
+}
+
 export const sampleResumeData: ResumeData = {
   personalDetails: {
     fullName: "Alex Rivera",

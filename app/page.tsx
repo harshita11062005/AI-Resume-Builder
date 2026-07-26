@@ -26,18 +26,23 @@ import {
   MoveUp,
   MoveDown,
   X,
+  FileText,
+  RotateCcw,
+  Lightbulb,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Field, TextAreaField } from "@/components/ui/field"
+import { LatexEditor } from "@/components/latex-editor"
 import { generateLatex, type ResumeData, type WorkExperience, type Education, type Project, type SkillGroup } from "@/lib/templates"
-import { sampleResumeData } from "@/lib/sampleData"
+import { sampleResumeData, emptyResumeData } from "@/lib/sampleData"
 
 export default function Page() {
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
 
-  // Resume state
-  const [resumeData, setResumeData] = React.useState<ResumeData>(sampleResumeData)
+  // Resume state — starts empty so fields show only their placeholder hints.
+  const [resumeData, setResumeData] = React.useState<ResumeData>(emptyResumeData)
   const [activeStep, setActiveStep] = React.useState<number>(0)
   const [viewMode, setViewMode] = React.useState<"form" | "editor">("form")
 
@@ -48,16 +53,10 @@ export default function Page() {
   const [compileError, setCompileError] = React.useState<string | null>(null)
   const [copied, setCopied] = React.useState<boolean>(false)
 
-  // Line numbers calculations for the LaTeX editor
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-  const lineCount = latexCode.split("\n").length
-
   React.useEffect(() => {
     const timer = setTimeout(() => setMounted(true), 0)
     return () => clearTimeout(timer)
   }, [])
-
-
 
   // Cleanup PDF URL on unmount
   React.useEffect(() => {
@@ -76,6 +75,38 @@ export default function Page() {
     { label: "Skills", icon: Wrench },
     { label: "Template & Theme", icon: Layout },
   ]
+
+  // A step counts as "done" once it has meaningful data (template is always chosen).
+  const stepComplete = (idx: number): boolean => {
+    switch (idx) {
+      case 0:
+        return resumeData.personalDetails.fullName.trim().length > 0
+      case 1:
+        return resumeData.workExperience.length > 0
+      case 2:
+        return resumeData.education.length > 0
+      case 3:
+        return resumeData.projects.length > 0
+      case 4:
+        return resumeData.skills.length > 0
+      case 5:
+        return true
+      default:
+        return false
+    }
+  }
+  const completedCount = steps.filter((_, idx) => stepComplete(idx)).length
+  const progressPercent = Math.round((completedCount / steps.length) * 100)
+
+  // Short per-step guidance shown to first-time users.
+  const stepTips: Record<number, string> = {
+    0: "Start with your name and a contact email — that's all you need to begin.",
+    1: "No experience yet? Internships, part-time roles, and volunteering all count.",
+    2: "List your most recent degree first. Add expected graduation if you're still studying.",
+    3: "Projects are a great way for students to stand out — class projects count too.",
+    4: "Group skills by category, e.g. Languages, Frameworks, Tools.",
+    5: "Pick a template. You can switch anytime and re-generate instantly.",
+  }
 
   // Handler for form field updates
   const updatePersonalDetails = (field: string, value: string) => {
@@ -309,6 +340,21 @@ export default function Page() {
     }))
   }
 
+  // Load / clear helpers for the starter example
+  const handleLoadExample = () => {
+    setResumeData(sampleResumeData)
+    setActiveStep(0)
+  }
+
+  const handleClearAll = () => {
+    setResumeData(emptyResumeData)
+    setActiveStep(0)
+    setLatexCode("")
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl)
+    setPdfUrl(null)
+    setCompileError(null)
+  }
+
   // Compile LaTeX API client handler
   const handleCompile = async (codeToCompile: string) => {
     setIsCompiling(true)
@@ -353,7 +399,8 @@ export default function Page() {
   // Download compiled PDF file
   const handleDownload = () => {
     if (!pdfUrl) return
-    const filename = `${resumeData.personalDetails.fullName.trim().replace(/\s+/g, "_")}_Resume.pdf`
+    const safeName = resumeData.personalDetails.fullName.trim().replace(/\s+/g, "_") || "resume"
+    const filename = `${safeName}_Resume.pdf`
     const a = document.createElement("a")
     a.href = pdfUrl
     a.download = filename
@@ -379,14 +426,14 @@ export default function Page() {
   if (!mounted) return null
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100 font-sans">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100 font-sans">
       {/* BACKGROUND DECORATIONS */}
-      <div className="absolute top-0 left-0 -z-10 h-[600px] w-full bg-gradient-to-b from-indigo-500/10 via-transparent to-transparent blur-3xl pointer-events-none dark:from-indigo-500/5" />
-      <div className="absolute top-[400px] right-0 -z-10 h-[500px] w-[500px] bg-violet-500/10 rounded-full blur-3xl pointer-events-none dark:bg-violet-500/5" />
+      <div className="fixed top-0 left-0 -z-10 h-[600px] w-full bg-gradient-to-b from-indigo-500/10 via-transparent to-transparent blur-3xl pointer-events-none dark:from-indigo-500/5" />
+      <div className="fixed top-[400px] right-0 -z-10 h-[500px] w-[500px] bg-violet-500/10 rounded-full blur-3xl pointer-events-none dark:bg-violet-500/5" />
 
       {/* HEADER NAVBAR */}
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/50 bg-white/70 backdrop-blur-md transition-colors duration-300 dark:border-slate-800/50 dark:bg-slate-950/70">
-        <div className="mx-auto flex max-w-7xl h-16 items-center justify-between px-6">
+        <div className="mx-auto flex max-w-7xl h-16 items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/30">
               <Sparkles className="h-5 w-5 text-white" />
@@ -401,7 +448,7 @@ export default function Page() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Button
               variant="outline"
               size="icon-sm"
@@ -417,14 +464,26 @@ export default function Page() {
             </Button>
 
             {viewMode === "form" ? (
-              <Button
-                onClick={handleGenerate}
-                className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/20 rounded-xl"
-                size="sm"
-              >
-                <Code className="h-4 w-4 mr-1.5" />
-                Generate LaTeX
-              </Button>
+              <>
+                <Button
+                  onClick={handleLoadExample}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl hidden sm:inline-flex"
+                  title="Fill the form with an example resume"
+                >
+                  <FileText className="h-4 w-4 mr-1.5" />
+                  Load Example
+                </Button>
+                <Button
+                  onClick={handleGenerate}
+                  className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-500 hover:to-violet-500 shadow-md shadow-indigo-500/20 rounded-xl"
+                  size="sm"
+                >
+                  <Code className="h-4 w-4 mr-1.5" />
+                  Generate LaTeX
+                </Button>
+              </>
             ) : (
               <Button
                 onClick={() => setViewMode("form")}
@@ -441,19 +500,38 @@ export default function Page() {
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="mx-auto max-w-7xl p-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
         {viewMode === "form" ? (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:gap-8">
             {/* FORM SIDEBAR / STEPS NAVIGATION */}
             <div className="lg:col-span-1">
-              <div className="sticky top-24 rounded-2xl border border-slate-200/50 bg-white/60 p-4 shadow-sm dark:border-slate-800/50 dark:bg-slate-900/40 backdrop-blur-sm">
-                <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2">
-                  Sections
-                </h3>
+              <div className="lg:sticky lg:top-24 rounded-2xl border border-slate-200/50 bg-white/60 p-4 shadow-sm dark:border-slate-800/50 dark:bg-slate-900/40 backdrop-blur-sm">
+                {/* Progress indicator */}
+                <div className="mb-4 px-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      Your Progress
+                    </h3>
+                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                      Step {activeStep + 1} of {steps.length}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    {completedCount} of {steps.length} sections complete
+                  </p>
+                </div>
+
                 <nav className="flex flex-col gap-1.5">
                   {steps.map((step, idx) => {
                     const Icon = step.icon
                     const isActive = activeStep === idx
+                    const isDone = stepComplete(idx)
                     return (
                       <button
                         key={step.label}
@@ -468,32 +546,63 @@ export default function Page() {
                           className={`flex h-6 w-6 items-center justify-center rounded-lg border transition-all ${
                             isActive
                               ? "border-indigo-500/30 bg-indigo-500/10"
+                              : isDone
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                               : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                           }`}
                         >
-                          <Icon className="h-3.5 w-3.5" />
+                          {isDone && !isActive ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Icon className="h-3.5 w-3.5" />
+                          )}
                         </div>
-                        <span>{step.label}</span>
+                        <span className="flex-1 text-left">{step.label}</span>
                       </button>
                     )
                   })}
                 </nav>
 
-                <div className="mt-6 border-t border-slate-200/50 pt-4 dark:border-slate-800/50">
+                <div className="mt-6 space-y-2 border-t border-slate-200/50 pt-4 dark:border-slate-800/50">
                   <Button
                     onClick={handleGenerate}
                     className="w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/15 rounded-xl py-5"
                   >
                     <Sparkles className="h-4 w-4 mr-2" />
-                    Open Live Editor
+                    Generate Resume
                   </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={handleLoadExample}
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 rounded-xl sm:hidden"
+                    >
+                      <FileText className="h-3.5 w-3.5 mr-1.5" /> Example
+                    </Button>
+                    <Button
+                      onClick={handleClearAll}
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 rounded-xl text-slate-500"
+                      title="Clear all fields"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Clear
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* FORM FIELDS AREA */}
             <div className="lg:col-span-3">
-              <div className="rounded-2xl border border-slate-200/50 bg-white p-6 shadow-sm dark:border-slate-800/50 dark:bg-slate-900/50">
+              <div className="rounded-2xl border border-slate-200/50 bg-white p-5 shadow-sm dark:border-slate-800/50 dark:bg-slate-900/50 sm:p-6">
+                {/* Friendly per-step tip */}
+                <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-indigo-200/60 bg-indigo-50/60 px-3.5 py-2.5 text-xs text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-300">
+                  <Lightbulb className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{stepTips[activeStep]}</span>
+                </div>
+
                 {/* STEP 0: PERSONAL DETAILS */}
                 {activeStep === 0 && (
                   <div className="space-y-6">
@@ -505,123 +614,71 @@ export default function Page() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Full Name
-                        </label>
-                        <input
-                          type="text"
-                          value={resumeData.personalDetails.fullName}
-                          onChange={(e) => updatePersonalDetails("fullName", e.target.value)}
-                          placeholder="John Doe"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Job Title
-                        </label>
-                        <input
-                          type="text"
-                          value={resumeData.personalDetails.jobTitle}
-                          onChange={(e) => updatePersonalDetails("jobTitle", e.target.value)}
-                          placeholder="Software Engineer"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Email Address
-                        </label>
-                        <input
-                          type="email"
-                          value={resumeData.personalDetails.email}
-                          onChange={(e) => updatePersonalDetails("email", e.target.value)}
-                          placeholder="johndoe@example.com"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Phone Number
-                        </label>
-                        <input
-                          type="tel"
-                          value={resumeData.personalDetails.phone}
-                          onChange={(e) => updatePersonalDetails("phone", e.target.value)}
-                          placeholder="+1 (555) 000-0000"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Location (City, State)
-                        </label>
-                        <input
-                          type="text"
-                          value={resumeData.personalDetails.location}
-                          onChange={(e) => updatePersonalDetails("location", e.target.value)}
-                          placeholder="San Francisco, CA"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Personal Website
-                        </label>
-                        <input
-                          type="url"
-                          value={resumeData.personalDetails.website}
-                          onChange={(e) => updatePersonalDetails("website", e.target.value)}
-                          placeholder="https://johndoe.com"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          GitHub URL
-                        </label>
-                        <input
-                          type="url"
-                          value={resumeData.personalDetails.github}
-                          onChange={(e) => updatePersonalDetails("github", e.target.value)}
-                          placeholder="https://github.com/johndoe"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          LinkedIn URL
-                        </label>
-                        <input
-                          type="url"
-                          value={resumeData.personalDetails.linkedin}
-                          onChange={(e) => updatePersonalDetails("linkedin", e.target.value)}
-                          placeholder="https://linkedin.com/in/johndoe"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Professional Summary
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={resumeData.personalDetails.summary}
-                        onChange={(e) => updatePersonalDetails("summary", e.target.value)}
-                        placeholder="Detail your highlights and core strengths..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-800 dark:bg-slate-950"
+                      <Field
+                        label="Full Name"
+                        type="text"
+                        value={resumeData.personalDetails.fullName}
+                        onChange={(v) => updatePersonalDetails("fullName", v)}
+                        placeholder="John Doe"
+                      />
+                      <Field
+                        label="Job Title"
+                        type="text"
+                        value={resumeData.personalDetails.jobTitle}
+                        onChange={(v) => updatePersonalDetails("jobTitle", v)}
+                        placeholder="Software Engineer"
+                      />
+                      <Field
+                        label="Email Address"
+                        type="email"
+                        value={resumeData.personalDetails.email}
+                        onChange={(v) => updatePersonalDetails("email", v)}
+                        placeholder="johndoe@example.com"
+                      />
+                      <Field
+                        label="Phone Number"
+                        type="tel"
+                        value={resumeData.personalDetails.phone}
+                        onChange={(v) => updatePersonalDetails("phone", v)}
+                        placeholder="+1 (555) 000-0000"
+                      />
+                      <Field
+                        label="Location (City, State)"
+                        type="text"
+                        value={resumeData.personalDetails.location}
+                        onChange={(v) => updatePersonalDetails("location", v)}
+                        placeholder="San Francisco, CA"
+                      />
+                      <Field
+                        label="Personal Website"
+                        type="url"
+                        value={resumeData.personalDetails.website}
+                        onChange={(v) => updatePersonalDetails("website", v)}
+                        placeholder="https://johndoe.com"
+                      />
+                      <Field
+                        label="GitHub URL"
+                        type="url"
+                        value={resumeData.personalDetails.github}
+                        onChange={(v) => updatePersonalDetails("github", v)}
+                        placeholder="https://github.com/johndoe"
+                      />
+                      <Field
+                        label="LinkedIn URL"
+                        type="url"
+                        value={resumeData.personalDetails.linkedin}
+                        onChange={(v) => updatePersonalDetails("linkedin", v)}
+                        placeholder="https://linkedin.com/in/johndoe"
                       />
                     </div>
+
+                    <TextAreaField
+                      label="Professional Summary"
+                      rows={4}
+                      value={resumeData.personalDetails.summary}
+                      onChange={(v) => updatePersonalDetails("summary", v)}
+                      placeholder="Detail your highlights and core strengths..."
+                    />
                   </div>
                 )}
 
@@ -645,162 +702,158 @@ export default function Page() {
                       </Button>
                     </div>
 
-                    <div className="space-y-6">
-                      {resumeData.workExperience.map((exp, idx) => (
-                        <div
-                          key={exp.id}
-                          className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
-                        >
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                              Position #{idx + 1}
-                            </h4>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === 0}
-                                onClick={() => moveItem("workExperience", idx, "up")}
-                                title="Move Up"
-                              >
-                                <MoveUp className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === resumeData.workExperience.length - 1}
-                                onClick={() => moveItem("workExperience", idx, "down")}
-                                title="Move Down"
-                              >
-                                <MoveDown className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="icon-sm"
-                                onClick={() => removeExperience(exp.id)}
-                                className="rounded-xl ml-2"
-                                title="Delete Role"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                    {resumeData.workExperience.length === 0 ? (
+                      <EmptyState
+                        icon={Briefcase}
+                        title="No experience added yet"
+                        message="Internships, part-time jobs, and volunteering all count. Click Add Role to start."
+                        actionLabel="Add Role"
+                        onAction={addExperience}
+                      />
+                    ) : (
+                      <div className="space-y-6">
+                        {resumeData.workExperience.map((exp, idx) => (
+                          <div
+                            key={exp.id}
+                            className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                Position #{idx + 1}
+                              </h4>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === 0}
+                                  onClick={() => moveItem("workExperience", idx, "up")}
+                                  title="Move Up"
+                                >
+                                  <MoveUp className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === resumeData.workExperience.length - 1}
+                                  onClick={() => moveItem("workExperience", idx, "down")}
+                                  title="Move Down"
+                                >
+                                  <MoveDown className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="icon-sm"
+                                  onClick={() => removeExperience(exp.id)}
+                                  className="rounded-xl ml-2"
+                                  title="Delete Role"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Company Name</label>
-                              <input
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                              <Field
+                                label="Company Name"
+                                labelVariant="subtle"
                                 type="text"
                                 value={exp.company}
-                                onChange={(e) => updateExperience(exp.id, "company", e.target.value)}
+                                onChange={(v) => updateExperience(exp.id, "company", v)}
                                 placeholder="Stripe"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Job Title / Position</label>
-                              <input
+                              <Field
+                                label="Job Title / Position"
+                                labelVariant="subtle"
                                 type="text"
                                 value={exp.position}
-                                onChange={(e) => updateExperience(exp.id, "position", e.target.value)}
+                                onChange={(v) => updateExperience(exp.id, "position", v)}
                                 placeholder="Software Engineer"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Location (City, Country)</label>
-                              <input
+                              <Field
+                                label="Location (City, Country)"
+                                labelVariant="subtle"
                                 type="text"
                                 value={exp.location}
-                                onChange={(e) => updateExperience(exp.id, "location", e.target.value)}
+                                onChange={(v) => updateExperience(exp.id, "location", v)}
                                 placeholder="Remote / SF, CA"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">Start Date</label>
-                                <input
+                              <div className="grid grid-cols-2 gap-3">
+                                <Field
+                                  label="Start Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={exp.startDate}
-                                  onChange={(e) => updateExperience(exp.id, "startDate", e.target.value)}
+                                  onChange={(v) => updateExperience(exp.id, "startDate", v)}
                                   placeholder="Jun 2021"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">End Date</label>
-                                <input
+                                <Field
+                                  label="End Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={exp.endDate}
                                   disabled={exp.current}
-                                  onChange={(e) => updateExperience(exp.id, "endDate", e.target.value)}
+                                  onChange={(v) => updateExperience(exp.id, "endDate", v)}
                                   placeholder="Present"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950 disabled:opacity-50"
                                 />
                               </div>
                             </div>
-                          </div>
 
-                          <div className="flex items-center gap-2 mt-2">
-                            <input
-                              type="checkbox"
-                              id={`current-${exp.id}`}
-                              checked={exp.current}
-                              onChange={(e) => updateExperience(exp.id, "current", e.target.checked)}
-                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                            />
-                            <label htmlFor={`current-${exp.id}`} className="text-xs font-medium text-slate-600 dark:text-slate-400 select-none">
-                              I currently work here
-                            </label>
-                          </div>
-
-                          {/* JOB HIGHLIGHTS / BULLET POINTS */}
-                          <div className="space-y-2.5 pt-2">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                Responsibilities & Achievements
+                            <div className="flex items-center gap-2 mt-2">
+                              <input
+                                type="checkbox"
+                                id={`current-${exp.id}`}
+                                checked={exp.current}
+                                onChange={(e) => updateExperience(exp.id, "current", e.target.checked)}
+                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <label htmlFor={`current-${exp.id}`} className="text-xs font-medium text-slate-600 dark:text-slate-400 select-none">
+                                I currently work here
                               </label>
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => addExperienceHighlight(exp.id)}
-                                className="h-7 text-xs gap-1"
-                              >
-                                <Plus className="h-3 w-3" /> Add Bullet
-                              </Button>
                             </div>
 
-                            <div className="space-y-2">
-                              {exp.highlights.map((highlight, hIdx) => (
-                                <div key={hIdx} className="flex gap-2 items-center">
-                                  <span className="text-xs text-slate-400 select-none">•</span>
-                                  <input
-                                    type="text"
-                                    value={highlight}
-                                    onChange={(e) => updateExperienceHighlight(exp.id, hIdx, e.target.value)}
-                                    placeholder="Accomplished X, measured by Y, by doing Z..."
-                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-                                  />
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    onClick={() => removeExperienceHighlight(exp.id, hIdx)}
-                                    className="text-slate-400 hover:text-destructive"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
-                              ))}
+                            {/* JOB HIGHLIGHTS / BULLET POINTS */}
+                            <div className="space-y-2.5 pt-2">
+                              <div className="flex items-center justify-between">
+                                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  Responsibilities & Achievements
+                                </label>
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() => addExperienceHighlight(exp.id)}
+                                  className="h-7 text-xs gap-1"
+                                >
+                                  <Plus className="h-3 w-3" /> Add Bullet
+                                </Button>
+                              </div>
+
+                              <div className="space-y-2">
+                                {exp.highlights.map((highlight, hIdx) => (
+                                  <div key={hIdx} className="flex gap-2 items-center">
+                                    <span className="text-xs text-slate-400 select-none">•</span>
+                                    <input
+                                      type="text"
+                                      value={highlight}
+                                      onChange={(e) => updateExperienceHighlight(exp.id, hIdx, e.target.value)}
+                                      placeholder="Accomplished X, measured by Y, by doing Z..."
+                                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950 dark:placeholder:text-slate-600"
+                                    />
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() => removeExperienceHighlight(exp.id, hIdx)}
+                                      className="text-slate-400 hover:text-destructive"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -824,141 +877,129 @@ export default function Page() {
                       </Button>
                     </div>
 
-                    <div className="space-y-6">
-                      {resumeData.education.map((edu, idx) => (
-                        <div
-                          key={edu.id}
-                          className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
-                        >
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                              Education #{idx + 1}
-                            </h4>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === 0}
-                                onClick={() => moveItem("education", idx, "up")}
-                                title="Move Up"
-                              >
-                                <MoveUp className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === resumeData.education.length - 1}
-                                onClick={() => moveItem("education", idx, "down")}
-                                title="Move Down"
-                              >
-                                <MoveDown className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="icon-sm"
-                                onClick={() => removeEducation(edu.id)}
-                                className="rounded-xl ml-2"
-                                title="Delete Education"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                    {resumeData.education.length === 0 ? (
+                      <EmptyState
+                        icon={GraduationCap}
+                        title="No education added yet"
+                        message="Add your school or university. Include your expected graduation date if you're still studying."
+                        actionLabel="Add Degree"
+                        onAction={addEducation}
+                      />
+                    ) : (
+                      <div className="space-y-6">
+                        {resumeData.education.map((edu, idx) => (
+                          <div
+                            key={edu.id}
+                            className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                Education #{idx + 1}
+                              </h4>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === 0}
+                                  onClick={() => moveItem("education", idx, "up")}
+                                  title="Move Up"
+                                >
+                                  <MoveUp className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === resumeData.education.length - 1}
+                                  onClick={() => moveItem("education", idx, "down")}
+                                  title="Move Down"
+                                >
+                                  <MoveDown className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="icon-sm"
+                                  onClick={() => removeEducation(edu.id)}
+                                  className="rounded-xl ml-2"
+                                  title="Delete Education"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Institution / School</label>
-                              <input
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                              <Field
+                                label="Institution / School"
+                                labelVariant="subtle"
                                 type="text"
                                 value={edu.institution}
-                                onChange={(e) => updateEducation(edu.id, "institution", e.target.value)}
+                                onChange={(v) => updateEducation(edu.id, "institution", v)}
                                 placeholder="University of California, Berkeley"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Location (City, State)</label>
-                              <input
+                              <Field
+                                label="Location (City, State)"
+                                labelVariant="subtle"
                                 type="text"
                                 value={edu.location}
-                                onChange={(e) => updateEducation(edu.id, "location", e.target.value)}
+                                onChange={(v) => updateEducation(edu.id, "location", v)}
                                 placeholder="Berkeley, CA"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Degree / Diploma</label>
-                              <input
+                              <Field
+                                label="Degree / Diploma"
+                                labelVariant="subtle"
                                 type="text"
                                 value={edu.degree}
-                                onChange={(e) => updateEducation(edu.id, "degree", e.target.value)}
+                                onChange={(v) => updateEducation(edu.id, "degree", v)}
                                 placeholder="B.S. / M.S. / MBA"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Field of Study / Major</label>
-                              <input
+                              <Field
+                                label="Field of Study / Major"
+                                labelVariant="subtle"
                                 type="text"
                                 value={edu.fieldOfStudy}
-                                onChange={(e) => updateEducation(edu.id, "fieldOfStudy", e.target.value)}
+                                onChange={(v) => updateEducation(edu.id, "fieldOfStudy", v)}
                                 placeholder="Computer Science"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">Start Date</label>
-                                <input
+                              <div className="grid grid-cols-2 gap-3">
+                                <Field
+                                  label="Start Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={edu.startDate}
-                                  onChange={(e) => updateEducation(edu.id, "startDate", e.target.value)}
+                                  onChange={(v) => updateEducation(edu.id, "startDate", v)}
                                   placeholder="Aug 2017"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">Graduation Date</label>
-                                <input
+                                <Field
+                                  label="Graduation Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={edu.endDate}
-                                  onChange={(e) => updateEducation(edu.id, "endDate", e.target.value)}
+                                  onChange={(v) => updateEducation(edu.id, "endDate", v)}
                                   placeholder="May 2021"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">GPA / Grade (Optional)</label>
-                              <input
+                              <Field
+                                label="GPA / Grade (Optional)"
+                                labelVariant="subtle"
                                 type="text"
                                 value={edu.gpa}
-                                onChange={(e) => updateEducation(edu.id, "gpa", e.target.value)}
+                                onChange={(v) => updateEducation(edu.id, "gpa", v)}
                                 placeholder="3.85 / 4.0"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
                             </div>
-                          </div>
 
-                          <div className="space-y-1.5">
-                            <label className="text-xs text-slate-500">Relevant Coursework (Comma separated)</label>
-                            <textarea
+                            <TextAreaField
+                              label="Relevant Coursework (Comma separated)"
+                              labelVariant="subtle"
                               rows={2}
                               value={edu.coursework}
-                              onChange={(e) => updateEducation(edu.id, "coursework", e.target.value)}
+                              onChange={(v) => updateEducation(edu.id, "coursework", v)}
                               placeholder="Software Engineering, Distributed Systems, DBMS..."
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                             />
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -982,148 +1023,144 @@ export default function Page() {
                       </Button>
                     </div>
 
-                    <div className="space-y-6">
-                      {resumeData.projects.map((proj, idx) => (
-                        <div
-                          key={proj.id}
-                          className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
-                        >
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                              Project #{idx + 1}
-                            </h4>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === 0}
-                                onClick={() => moveItem("projects", idx, "up")}
-                                title="Move Up"
-                              >
-                                <MoveUp className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                disabled={idx === resumeData.projects.length - 1}
-                                onClick={() => moveItem("projects", idx, "down")}
-                                title="Move Down"
-                              >
-                                <MoveDown className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="icon-sm"
-                                onClick={() => removeProject(proj.id)}
-                                className="rounded-xl ml-2"
-                                title="Delete Project"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                    {resumeData.projects.length === 0 ? (
+                      <EmptyState
+                        icon={FolderGit2}
+                        title="No projects added yet"
+                        message="Class projects, hackathons, and side projects are a great way to stand out. Click Add Project."
+                        actionLabel="Add Project"
+                        onAction={addProject}
+                      />
+                    ) : (
+                      <div className="space-y-6">
+                        {resumeData.projects.map((proj, idx) => (
+                          <div
+                            key={proj.id}
+                            className="relative rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/40"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                Project #{idx + 1}
+                              </h4>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === 0}
+                                  onClick={() => moveItem("projects", idx, "up")}
+                                  title="Move Up"
+                                >
+                                  <MoveUp className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  disabled={idx === resumeData.projects.length - 1}
+                                  onClick={() => moveItem("projects", idx, "down")}
+                                  title="Move Down"
+                                >
+                                  <MoveDown className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="icon-sm"
+                                  onClick={() => removeProject(proj.id)}
+                                  className="rounded-xl ml-2"
+                                  title="Delete Project"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Project Name</label>
-                              <input
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                              <Field
+                                label="Project Name"
+                                labelVariant="subtle"
                                 type="text"
                                 value={proj.name}
-                                onChange={(e) => updateProject(proj.id, "name", e.target.value)}
+                                onChange={(v) => updateProject(proj.id, "name", v)}
                                 placeholder="DevFlow Dashboard"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Technologies Used</label>
-                              <input
+                              <Field
+                                label="Technologies Used"
+                                labelVariant="subtle"
                                 type="text"
                                 value={proj.technologies}
-                                onChange={(e) => updateProject(proj.id, "technologies", e.target.value)}
+                                onChange={(v) => updateProject(proj.id, "technologies", v)}
                                 placeholder="Next.js, TypeScript, PostgreSQL"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs text-slate-500">Link / Repository URL</label>
-                              <input
+                              <Field
+                                label="Link / Repository URL"
+                                labelVariant="subtle"
                                 type="url"
                                 value={proj.link}
-                                onChange={(e) => updateProject(proj.id, "link", e.target.value)}
+                                onChange={(v) => updateProject(proj.id, "link", v)}
                                 placeholder="https://github.com/..."
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">Start Date</label>
-                                <input
+                              <div className="grid grid-cols-2 gap-3">
+                                <Field
+                                  label="Start Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={proj.startDate}
-                                  onChange={(e) => updateProject(proj.id, "startDate", e.target.value)}
+                                  onChange={(v) => updateProject(proj.id, "startDate", v)}
                                   placeholder="Jan 2023"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label className="text-xs text-slate-500">End Date</label>
-                                <input
+                                <Field
+                                  label="End Date"
+                                  labelVariant="subtle"
                                   type="text"
                                   value={proj.endDate}
-                                  onChange={(e) => updateProject(proj.id, "endDate", e.target.value)}
+                                  onChange={(v) => updateProject(proj.id, "endDate", v)}
                                   placeholder="Mar 2023"
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                                 />
                               </div>
                             </div>
-                          </div>
 
-                          {/* PROJECT HIGHLIGHTS / BULLET POINTS */}
-                          <div className="space-y-2.5 pt-2">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                Project Achievements & Features
-                              </label>
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => addProjectHighlight(proj.id)}
-                                className="h-7 text-xs gap-1"
-                              >
-                                <Plus className="h-3 w-3" /> Add Bullet
-                              </Button>
-                            </div>
+                            {/* PROJECT HIGHLIGHTS / BULLET POINTS */}
+                            <div className="space-y-2.5 pt-2">
+                              <div className="flex items-center justify-between">
+                                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  Project Achievements & Features
+                                </label>
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() => addProjectHighlight(proj.id)}
+                                  className="h-7 text-xs gap-1"
+                                >
+                                  <Plus className="h-3 w-3" /> Add Bullet
+                                </Button>
+                              </div>
 
-                            <div className="space-y-2">
-                              {proj.highlights.map((highlight, hIdx) => (
-                                <div key={hIdx} className="flex gap-2 items-center">
-                                  <span className="text-xs text-slate-400 select-none">•</span>
-                                  <input
-                                    type="text"
-                                    value={highlight}
-                                    onChange={(e) => updateProjectHighlight(proj.id, hIdx, e.target.value)}
-                                    placeholder="Describe feature built or performance boost..."
-                                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-                                  />
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    onClick={() => removeProjectHighlight(proj.id, hIdx)}
-                                    className="text-slate-400 hover:text-destructive"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
-                              ))}
+                              <div className="space-y-2">
+                                {proj.highlights.map((highlight, hIdx) => (
+                                  <div key={hIdx} className="flex gap-2 items-center">
+                                    <span className="text-xs text-slate-400 select-none">•</span>
+                                    <input
+                                      type="text"
+                                      value={highlight}
+                                      onChange={(e) => updateProjectHighlight(proj.id, hIdx, e.target.value)}
+                                      placeholder="Describe feature built or performance boost..."
+                                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950 dark:placeholder:text-slate-600"
+                                    />
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() => removeProjectHighlight(proj.id, hIdx)}
+                                      className="text-slate-400 hover:text-destructive"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1147,66 +1184,76 @@ export default function Page() {
                       </Button>
                     </div>
 
-                    <div className="space-y-4">
-                      {resumeData.skills.map((skill, idx) => (
-                        <div
-                          key={skill.id}
-                          className="flex flex-col gap-4 p-5 rounded-2xl border border-slate-200/80 shadow-sm dark:border-slate-800 dark:bg-slate-950/40 md:flex-row md:items-end md:gap-5"
-                        >
-                          <div className="flex-1 space-y-1.5">
-                            <label className="text-xs text-slate-500">Category (e.g. Languages)</label>
-                            <input
-                              type="text"
-                              value={skill.category}
-                              onChange={(e) => updateSkill(skill.id, "category", e.target.value)}
-                              placeholder="Languages"
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-                            />
-                          </div>
+                    {resumeData.skills.length === 0 ? (
+                      <EmptyState
+                        icon={Wrench}
+                        title="No skills added yet"
+                        message="Add a category like 'Languages' and list what you know. Click Add Category to begin."
+                        actionLabel="Add Category"
+                        onAction={addSkill}
+                      />
+                    ) : (
+                      <div className="space-y-4">
+                        {resumeData.skills.map((skill, idx) => (
+                          <div
+                            key={skill.id}
+                            className="flex flex-col gap-4 p-5 rounded-2xl border border-slate-200/80 shadow-sm dark:border-slate-800 dark:bg-slate-950/40 md:flex-row md:items-end md:gap-5"
+                          >
+                            <div className="flex-1">
+                              <Field
+                                label="Category (e.g. Languages)"
+                                labelVariant="subtle"
+                                type="text"
+                                value={skill.category}
+                                onChange={(v) => updateSkill(skill.id, "category", v)}
+                                placeholder="Languages"
+                              />
+                            </div>
 
-                          <div className="flex-[2] space-y-1.5">
-                            <label className="text-xs text-slate-500">Skills (Comma separated list)</label>
-                            <input
-                              type="text"
-                              value={skill.skills}
-                              onChange={(e) => updateSkill(skill.id, "skills", e.target.value)}
-                              placeholder="TypeScript, Python, C++, Go"
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
-                            />
-                          </div>
+                            <div className="flex-[2]">
+                              <Field
+                                label="Skills (Comma separated list)"
+                                labelVariant="subtle"
+                                type="text"
+                                value={skill.skills}
+                                onChange={(v) => updateSkill(skill.id, "skills", v)}
+                                placeholder="TypeScript, Python, C++, Go"
+                              />
+                            </div>
 
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              disabled={idx === 0}
-                              onClick={() => moveItem("skills", idx, "up")}
-                              title="Move Up"
-                            >
-                              <MoveUp className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              disabled={idx === resumeData.skills.length - 1}
-                              onClick={() => moveItem("skills", idx, "down")}
-                              title="Move Down"
-                            >
-                              <MoveDown className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="icon-sm"
-                              onClick={() => removeSkill(skill.id)}
-                              className="rounded-xl ml-2"
-                              title="Delete Category"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                disabled={idx === 0}
+                                onClick={() => moveItem("skills", idx, "up")}
+                                title="Move Up"
+                              >
+                                <MoveUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                disabled={idx === resumeData.skills.length - 1}
+                                onClick={() => moveItem("skills", idx, "down")}
+                                title="Move Down"
+                              >
+                                <MoveDown className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="icon-sm"
+                                onClick={() => removeSkill(skill.id)}
+                                className="rounded-xl ml-2"
+                                title="Delete Category"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1334,9 +1381,9 @@ export default function Page() {
           </div>
         ) : (
           /* LIVE LATEX EDITOR SPLIT SCREEN VIEW */
-          <div className="flex flex-col gap-6 lg:flex-row lg:h-[calc(100vh-8.5rem)]">
+          <div className="flex flex-col gap-6 lg:flex-row h-[calc(100vh-7rem)] min-h-[520px]">
             {/* LEFT PANE: EDITABLE LATEX CODE */}
-            <div className="flex flex-col flex-1 border border-slate-200 rounded-2xl bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/50 overflow-hidden">
+            <div className="flex flex-col flex-1 min-h-0 border border-slate-200 rounded-2xl bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/50 overflow-hidden">
               {/* EDITOR CONTROLS */}
               <div className="flex items-center justify-between bg-slate-50 border-b border-slate-200 px-4 py-3 dark:bg-slate-950/50 dark:border-slate-800">
                 <div className="flex items-center gap-2">
@@ -1383,30 +1430,18 @@ export default function Page() {
                 </div>
               </div>
 
-              {/* MONOSPACE LATEX CODE TEXTAREA WITH LINE NUMBERS */}
-              <div className="flex-1 flex overflow-hidden min-h-[400px] lg:min-h-0 relative">
-                {/* Line numbers side column */}
-                <div className="bg-slate-50/50 text-slate-400 font-mono text-[13px] px-3.5 py-4 border-r border-slate-100 select-none text-right transition-colors duration-300 dark:bg-slate-950/20 dark:border-slate-800/30">
-                  {Array.from({ length: lineCount }).map((_, i) => (
-                    <div key={i} className="leading-6 h-6">
-                      {i + 1}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Input Textarea */}
-                <textarea
-                  ref={textareaRef}
+              {/* CODEMIRROR LATEX EDITOR */}
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <LatexEditor
                   value={latexCode}
-                  onChange={(e) => setLatexCode(e.target.value)}
-                  className="flex-1 font-mono text-[13px] leading-6 px-4 py-4 resize-none outline-none bg-transparent whitespace-pre overflow-x-auto overflow-y-auto dark:text-slate-200"
-                  spellCheck="false"
+                  onChange={setLatexCode}
+                  theme={resolvedTheme === "dark" ? "dark" : "light"}
                 />
               </div>
             </div>
 
             {/* RIGHT PANE: LIVE PDF PREVIEW */}
-            <div className="flex flex-col flex-1 border border-slate-200 rounded-2xl bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/50 overflow-hidden lg:max-h-[100%]">
+            <div className="flex flex-col flex-1 min-h-0 border border-slate-200 rounded-2xl bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/50 overflow-hidden">
               {/* PREVIEW CONTROLS */}
               <div className="flex items-center justify-between bg-slate-50 border-b border-slate-200 px-4 py-3 dark:bg-slate-950/50 dark:border-slate-800">
                 <div className="flex items-center gap-2">
@@ -1436,7 +1471,7 @@ export default function Page() {
               </div>
 
               {/* PREVIEW VIEWPORT */}
-              <div className="flex-1 bg-slate-100 dark:bg-slate-950/50 relative overflow-hidden flex flex-col justify-center items-center min-h-[450px] lg:min-h-0">
+              <div className="flex-1 min-h-0 bg-slate-100 dark:bg-slate-950/50 relative overflow-hidden flex flex-col justify-center items-center">
                 {isCompiling && (
                   <div className="absolute inset-0 z-10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center gap-4 transition-all duration-300">
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 animate-pulse">
@@ -1521,6 +1556,36 @@ export default function Page() {
           </div>
         )}
       </main>
+    </div>
+  )
+}
+
+// Friendly empty-state block shown when a list section has no items yet.
+function EmptyState({
+  icon: Icon,
+  title,
+  message,
+  actionLabel,
+  onAction,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  message: string
+  actionLabel: string
+  onAction: () => void
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-950/30">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-400">
+        <Icon className="h-6 w-6" />
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</p>
+        <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">{message}</p>
+      </div>
+      <Button onClick={onAction} size="sm" className="mt-1 rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 gap-1.5">
+        <Plus className="h-4 w-4" /> {actionLabel}
+      </Button>
     </div>
   )
 }

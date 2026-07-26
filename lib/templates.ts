@@ -58,10 +58,23 @@ export interface ResumeData {
   template: "jake" | "classic" | "minimalist"
 }
 
+// Remove characters that pdflatex cannot typeset (emoji, pictographs, dingbats,
+// variation selectors). Left unsanitized these cause a fatal
+// "Unicode character not set up for use with LaTeX" error that aborts the whole
+// compile. Normal text, accented Latin letters, and common punctuation
+// (smart quotes, en/em dashes, bullets, arrows) render fine and are preserved.
+function stripUnsupportedUnicode(text: string): string {
+  return text
+    .replace(/[\u{10000}-\u{10FFFF}]/gu, "") // all astral-plane chars: emoji & pictographs
+    .replace(/[\u{2600}-\u{27BF}]/gu, "")    // Misc Symbols + Dingbats (star, phone, check...)
+    .replace(/[\u{2B00}-\u{2BFF}]/gu, "")    // Misc Symbols & Arrows
+    .replace(/[\u{FE00}-\u{FE0F}\u{200D}]/gu, "") // emoji variation selectors + zero-width joiner
+}
+
 // Utility to escape LaTeX special characters to prevent compilation failures
 export function escapeLatex(text: string | undefined): string {
   if (!text) return ""
-  return text
+  return stripUnsupportedUnicode(text)
     .replace(/\\/g, "\\textbackslash{}")
     .replace(/([&%$#_{}])/g, "\\$1")
     .replace(/~/g, "\\textasciitilde{}")
@@ -125,22 +138,19 @@ export function generateLatex(data: ResumeData): string {
 \\documentclass[letterpaper,11pt]{article}
 
 \\usepackage{latexsym}
-\\usepackage[margin=0.5in, noheadfoot]{geometry}
+\\usepackage[margin=0.5in]{geometry}
 \\usepackage{titlesec}
 \\usepackage{marvosym}
-\\usepackage[usenames,dvipsnames]{color}
+\\usepackage[usenames,dvipsnames]{xcolor}
 \\usepackage{verbatim}
 \\usepackage{enumitem}
 \\usepackage[hidelinks]{hyperref}
-\\usepackage{fancyhdr}
 \\usepackage[english]{babel}
 \\usepackage{tabularx}
 \\input{glyphtounicode}
 
-\\pagestyle{fancy}
-\\fancyhf{} 
-\\renewcommand{\\headrulewidth}{0pt}
-\\renewcommand{\\footrulewidth}{0pt}
+% Empty header/footer with no extra head height, keeping the top margin symmetric.
+\\pagestyle{empty}
 
 \\urlstyle{same}
 
@@ -362,21 +372,18 @@ export function generateLatex(data: ResumeData): string {
 \\documentclass[letterpaper,10pt]{article}
 
 \\usepackage{latexsym}
-\\usepackage[margin=0.6in, noheadfoot]{geometry}
+\\usepackage[margin=0.6in]{geometry}
 \\usepackage{titlesec}
 \\usepackage{charter} % Premium Serif Font
-\\usepackage[usenames,dvipsnames]{color}
+\\usepackage[usenames,dvipsnames]{xcolor}
 \\usepackage{enumitem}
 \\usepackage[hidelinks]{hyperref}
-\\usepackage{fancyhdr}
 \\usepackage[english]{babel}
 \\usepackage{tabularx}
 \\input{glyphtounicode}
 
-\\pagestyle{fancy}
-\\fancyhf{} 
-\\renewcommand{\\headrulewidth}{0pt}
-\\renewcommand{\\footrulewidth}{0pt}
+% Empty header/footer with no extra head height, keeping the top margin symmetric.
+\\pagestyle{empty}
 
 \\urlstyle{same}
 \\raggedbottom
@@ -558,12 +565,11 @@ export function generateLatex(data: ResumeData): string {
 \\documentclass[letterpaper,10pt]{article}
 
 \\usepackage{latexsym}
-\\usepackage[margin=0.55in, noheadfoot]{geometry}
+\\usepackage[margin=0.55in]{geometry}
 \\usepackage{titlesec}
-\\usepackage[usenames,dvipsnames]{color}
+\\usepackage[usenames,dvipsnames]{xcolor}
 \\usepackage{enumitem}
 \\usepackage[hidelinks]{hyperref}
-\\usepackage{fancyhdr}
 \\usepackage[english]{babel}
 \\usepackage{tabularx}
 \\input{glyphtounicode}
@@ -571,10 +577,8 @@ export function generateLatex(data: ResumeData): string {
 % Use Helvetica/Sans default font
 \\usepackage[sfdefault]{roboto}
 
-\\pagestyle{fancy}
-\\fancyhf{} 
-\\renewcommand{\\headrulewidth}{0pt}
-\\renewcommand{\\footrulewidth}{0pt}
+% Empty header/footer with no extra head height, keeping the top margin symmetric.
+\\pagestyle{empty}
 
 \\urlstyle{same}
 \\raggedbottom
